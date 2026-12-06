@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.mapper.UserCouponMapper">
+
+    <!-- 查重时同时覆盖已使用和已过期记录，同一张券只能领取一次。 -->
+    <select id="countByUserAndCoupon" resultType="int">
+        SELECT COUNT(*)
+        FROM user_coupon
+        WHERE user_id = #{userId}
+          AND coupon_id = #{couponId}
+    </select>
+
+    <!-- 写入领券记录，初始状态为未使用。 -->
+    <insert id="insert" parameterType="com.shop.entity.UserCoupon"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO user_coupon
+            (user_id, coupon_id, status, receive_time, use_time)
+        VALUES
+            (#{userId}, #{couponId}, #{status}, #{receiveTime}, #{useTime})
+    </insert>
+
+    <!-- 查询前同步已过期状态，保证“我的优惠券”展示准确。 -->
+    <update id="markExpired">
+        UPDATE user_coupon uc
+        INNER JOIN coupon c ON c.id = uc.coupon_id
+        SET uc.status = '已过期'
+        WHERE uc.user_id = #{userId}
+          AND uc.status = '未使用'
+          AND c.end_time &lt; NOW()
+    </update>
+
+    <!-- 联表组合领券状态与优惠券规则，并按未使用、已使用、已过期排序。 -->
+    <select id="selectMine" resultType="com.shop.vo.MineCouponVO">
+        SELECT uc.id,
+               uc.coupon_id,
+               c.name,
+               c.type,
+               c.threshold,
+               c.discount,
+               c.start_time,
+               c.end_time,
+               uc.status,
+               uc.receive_time,
+               uc.use_time
+        FROM user_coupon uc
+        INNER JOIN coupon c ON c.id = uc.coupon_id
+        WHERE uc.user_id = #{userId}
+        ORDER BY
+            CASE uc.status
+                WHEN '未使用' THEN 1
+                WHEN '已使用' THEN 2
+                ELSE 3
+            END,
+            uc.receive_time DESC
+    </select>
+
+    <!-- 下单时按领取记录 ID 和当前用户查询，防止使用他人的优惠券。 -->
+    <select id="findMineById" resultType="com.shop.vo.MineCouponVO">
+        SELECT uc.id,
+               uc.coupon_id,
+               c.name,
+               c.type,
+               c.threshold,
+               c.discount,
+               c.start_time,
+               c.end_time,
+               uc.status,
+               uc.receive_time,
+               uc.use_time
+        FROM user_coupon uc
+        INNER JOIN coupon c ON c.id = uc.coupon_id
+        WHERE uc.user_id = #{userId}
+          AND uc.id = #{id}
+    </select>
+
+    <select id="findByUserAndCoupon" resultType="com.shop.entity.UserCoupon">
+        SELECT *
+        FROM user_coupon
+        WHERE user_id = #{userId} AND coupon_id = #{couponId}
+        LIMIT 1
+    </select>
+
+    <!-- 条件更新确保同一张券不会被两个订单同时使用。 -->
+    <update id="markUsed">
+        UPDATE user_coupon
+        SET status = '已使用',
+            use_time = NOW()
+        WHERE user_id = #{userId}
+          AND id = #{id}
+          AND status = '未使用'
+    </update>
+
+    <!-- 订单取消后恢复优惠券，使用时间同时清空。 -->
+    <update id="restore">
+        UPDATE user_coupon
+        SET status = '未使用',
+            use_time = NULL
+        WHERE user_id = #{userId}
+          AND id = #{id}
+          AND status = '已使用'
+    </update>
+</mapper>

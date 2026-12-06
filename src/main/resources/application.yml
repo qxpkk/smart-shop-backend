@@ -1,0 +1,77 @@
+server:
+  # 后端 HTTP 服务端口，前端开发代理默认指向此端口。
+  port: 8080
+
+llm:
+  api-key: ${DASHSCOPE_API_KEY}
+  base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
+  model: qwen3.7-plus   # 或 qwen-max、qwen-turbo
+
+spring:
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+    publisher-confirm-type: correlated   # 开启发送方确认，保证消息到达交换机
+    publisher-returns: true
+    listener:
+      simple:
+        acknowledge-mode: auto
+        default-requeue-rejected: false   # 关键：重试耗尽后拒绝且不重回队列
+        retry:
+          enabled: true
+          max-attempts: 3                 # 本地重试 3 次
+          initial-interval: 1000ms
+  ai:
+    dashscope:
+      api-key: ${DASHSCOPE_API_KEY}
+      chat:
+        options:
+          model: qwen-plus
+  application:
+    name: smart-shop
+  datasource:
+    # 数据库连接可通过环境变量覆盖，便于区分开发和生产环境。
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${DB_URL:jdbc:mysql://localhost:3306/smart_shop?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jackson:
+    # 接口中的时间统一按中国时区序列化和反序列化。
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd HH:mm:ss
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}          # 无密码留空
+      database: ${REDIS_DATABASE:0}
+      timeout: 3000ms                        # 命令超时
+      connect-timeout: 3000ms                # 连接超时
+      lettuce:
+        pool:
+          max-active: 16                     # 最大连接数
+          max-idle: 8                        # 最大空闲连接
+          min-idle: 2                        # 最小空闲连接
+          max-wait: 2000ms                   # 获取连接最大等待时间
+          time-between-eviction-runs: 60s    # 空闲连接检测周期
+
+mybatis:
+  # SQL 全部存放在 XML 中，接口内不写 SQL 注解。
+  mapper-locations: classpath:mapper/*.xml
+  configuration:
+    # 将数据库下划线字段自动映射为 Java 驼峰属性。
+    map-underscore-to-camel-case: true
+  type-aliases-package: com.shop.entity,com.shop.vo
+
+shop:
+  jwt:
+    # 生产环境请通过 JWT_SECRET 环境变量替换该密钥。
+    secret: ${JWT_SECRET}
+    expire-hours: ${JWT_EXPIRE_HOURS:24}
+
+logging:
+  # 开发阶段输出 Mapper SQL，便于核对动态条件与分页参数。
+  level:
+    com.shop.mapper: debug

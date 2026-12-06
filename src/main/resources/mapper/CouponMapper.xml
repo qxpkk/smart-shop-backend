@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.mapper.CouponMapper">
+
+    <!-- 管理端按启用状态统计优惠券数量。 -->
+    <select id="count" resultType="long">
+        SELECT COUNT(*)
+        FROM coupon
+        <where>
+            <if test="status != null">
+                status = #{status}
+            </if>
+        </where>
+    </select>
+
+    <!-- 按创建时间倒序返回当前页优惠券。 -->
+    <select id="selectPage" resultType="com.shop.entity.Coupon">
+        SELECT id, name, type, threshold, discount, start_time, end_time,
+               stock, status, create_time
+        FROM coupon
+        <where>
+            <if test="status != null">
+                status = #{status}
+            </if>
+        </where>
+        ORDER BY create_time DESC, id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <!-- 查询领券校验和编辑回显所需的优惠券信息。 -->
+    <select id="findById" resultType="com.shop.entity.Coupon">
+        SELECT id, name, type, threshold, discount, start_time, end_time,
+               stock, status, create_time
+        FROM coupon
+        WHERE id = #{id}
+    </select>
+    <select id="selectActive" resultType="com.shop.entity.Coupon">
+        SELECT * FROM coupon
+        WHERE status = 1 AND end_time > NOW()
+    </select>
+
+
+    <!-- 创建优惠券活动。 -->
+    <insert id="insert" parameterType="com.shop.entity.Coupon"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO coupon
+            (name, type, threshold, discount, start_time, end_time, stock, status, create_time)
+        VALUES
+            (#{name}, #{type}, #{threshold}, #{discount}, #{startTime},
+             #{endTime}, #{stock}, #{status}, NOW())
+    </insert>
+
+    <!-- 动态更新允许修改的优惠券字段。 -->
+    <update id="update" parameterType="com.shop.entity.Coupon">
+        UPDATE coupon
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <if test="type != null">type = #{type},</if>
+            <if test="threshold != null">threshold = #{threshold},</if>
+            <if test="discount != null">discount = #{discount},</if>
+            <if test="startTime != null">start_time = #{startTime},</if>
+            <if test="endTime != null">end_time = #{endTime},</if>
+            <if test="stock != null">stock = #{stock},</if>
+            <if test="status != null">status = #{status},</if>
+            id = id
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 删除优惠券；关联领券记录由外键级联处理。 -->
+    <delete id="deleteById">
+        DELETE FROM coupon WHERE id = #{id}
+    </delete>
+
+    <!-- 原子扣减库存，避免并发领取导致超卖。 -->
+    <update id="decrementStock">
+        UPDATE coupon
+        SET stock = stock - 1
+        WHERE id = #{id}
+          AND stock &gt; 0
+          AND status = 1
+    </update>
+</mapper>

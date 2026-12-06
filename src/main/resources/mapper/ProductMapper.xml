@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.mapper.ProductMapper">
+
+    <!-- 动态 SQL 示例：按名称模糊查询、分类和状态筛选。 -->
+    <sql id="searchCondition">
+        <where>
+            <if test="name != null and name != ''">
+                AND name LIKE CONCAT('%', #{name}, '%')
+            </if>
+            <if test="category != null and category != ''">
+                AND category = #{category}
+            </if>
+            <if test="status != null">
+                AND status = #{status}
+            </if>
+        </where>
+    </sql>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*)
+        FROM product
+        <include refid="searchCondition"/>
+    </select>
+
+    <!-- 使用同一组动态条件查询当前页，避免总数与列表筛选条件不一致。 -->
+    <select id="selectPage" resultType="com.shop.entity.Product">
+        SELECT id, name, description, price, stock, category, image_url,
+               status, create_time, update_time
+        FROM product
+        <include refid="searchCondition"/>
+        ORDER BY create_time DESC, id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <!-- 查询商品详情。 -->
+    <select id="findById" resultType="com.shop.entity.Product">
+        SELECT id, name, description, price, stock, category, image_url,
+               status, create_time, update_time
+        FROM product
+        WHERE id = #{id}
+    </select>
+
+    <!-- 新增商品，创建时间和更新时间由数据库当前时间生成。 -->
+    <insert id="insert" parameterType="com.shop.entity.Product"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO product
+            (name, description, price, stock, category, image_url, status, create_time, update_time)
+        VALUES
+            (#{name}, #{description}, #{price}, #{stock}, #{category},
+             #{imageUrl}, #{status}, NOW(), NOW())
+    </insert>
+
+    <!-- 动态更新示例：仅更新前端实际传入的字段。 -->
+    <update id="update" parameterType="com.shop.entity.Product">
+        UPDATE product
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <if test="description != null">description = #{description},</if>
+            <if test="price != null">price = #{price},</if>
+            <if test="stock != null">stock = #{stock},</if>
+            <if test="category != null">category = #{category},</if>
+            <if test="imageUrl != null">image_url = #{imageUrl},</if>
+            <if test="status != null">status = #{status},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 物理删除商品记录。 -->
+    <delete id="deleteById">
+        DELETE FROM product WHERE id = #{id}
+    </delete>
+
+    <!-- 条件扣减库存可避免并发下单造成超卖。 -->
+    <update id="decrementStock">
+        UPDATE product
+        SET stock = stock - #{quantity},
+            update_time = NOW()
+        WHERE id = #{id}
+          AND status = 1
+          AND stock &gt;= #{quantity}
+    </update>
+
+    <!-- 取消订单时归还库存，商品已被删除则无需恢复。 -->
+    <update id="increaseStock">
+        UPDATE product
+        SET stock = stock + #{quantity},
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+</mapper>

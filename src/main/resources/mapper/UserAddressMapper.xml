@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.mapper.UserAddressMapper">
+
+    <resultMap id="BaseMap" type="com.shop.entity.UserAddress">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="receiver_name" property="receiverName"/>
+        <result column="receiver_phone" property="receiverPhone"/>
+        <result column="receiver_address" property="receiverAddress"/>
+        <result column="tag" property="tag"/>
+        <result column="is_default" property="isDefault"/>
+    </resultMap>
+
+    <select id="selectByUser" resultMap="BaseMap">
+        SELECT * FROM user_address
+        WHERE user_id = #{userId}
+        ORDER BY is_default DESC, id DESC
+    </select>
+
+    <select id="selectDefault" resultMap="BaseMap">
+        SELECT * FROM user_address
+        WHERE user_id = #{userId} AND is_default = 1
+        LIMIT 1
+    </select>
+
+    <select id="findByIdAndUser" resultMap="BaseMap">
+        SELECT * FROM user_address
+        WHERE id = #{id} AND user_id = #{userId}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO user_address
+        (user_id, receiver_name, receiver_phone, receiver_address, tag, is_default)
+        VALUES
+        (#{userId}, #{receiverName}, #{receiverPhone}, #{receiverAddress}, #{tag}, #{isDefault})
+    </insert>
+
+    <update id="updateByIdAndUser">
+        UPDATE user_address
+        SET receiver_name = #{receiverName},
+        receiver_phone = #{receiverPhone},
+        receiver_address = #{receiverAddress},
+        tag = #{tag},
+        is_default = #{isDefault}
+        WHERE id = #{id} AND user_id = #{userId}
+    </update>
+
+    <delete id="deleteByIdAndUser">
+        DELETE FROM user_address WHERE id = #{id} AND user_id = #{userId}
+    </delete>
+
+    <update id="clearDefault">
+        UPDATE user_address SET is_default = 0 WHERE user_id = #{userId} AND is_default = 1
+    </update>
+
+    <update id="setDefault">
+        UPDATE user_address SET is_default = 1 WHERE id = #{id} AND user_id = #{userId}
+    </update>
+
+</mapper>

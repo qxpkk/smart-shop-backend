@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.mapper.UserMapper">
+
+    <!-- 登录与注册查重：用户名具有唯一索引。 -->
+    <select id="findByUsername" resultType="com.shop.entity.User">
+        SELECT id, username, password, nickname, role, create_time
+        FROM `user`
+        WHERE username = #{username}
+        LIMIT 1
+    </select>
+
+    <!-- 根据 JWT 中的用户 ID 加载用户信息。 -->
+    <select id="findById" resultType="com.shop.entity.User">
+        SELECT id, username, password, nickname, role, create_time
+        FROM `user`
+        WHERE id = #{id}
+    </select>
+
+    <!-- 新增用户，密码由服务层提前使用 BCrypt 加密。 -->
+    <insert id="insert" parameterType="com.shop.entity.User"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `user` (username, password, nickname, role, create_time)
+        VALUES (#{username}, #{password}, #{nickname}, #{role}, NOW())
+    </insert>
+</mapper>
